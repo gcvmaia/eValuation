@@ -1,0 +1,128 @@
+{# new.html
+   Tela Nova análise: busca na SEC, formulário do DCF e dos múltiplos e resumo ao vivo. #}
+{% extends "layout.html" %}
+{% set active = 'new' %}
+
+{% macro field(name, unit) %}
+  <div class="field{% if errors.get(name) %} bad{% endif %}" id="w-{{ name }}">
+    <div class="lab">
+      <label for="{{ name }}">{{ t('f_' ~ name|replace('var_dcf', 'varDcf')|replace('var_mult', 'varMult')) }}</label>
+      <span class="tag" id="tag-{{ name }}"></span>
+      <button class="q" type="button" data-help="{{ name }}" aria-expanded="false" aria-controls="help-{{ name }}"
+              aria-label="{{ t('helpAria') }}">?</button>
+    </div>
+    <div class="inwrap">
+      <input id="{{ name }}" name="{{ name }}" inputmode="decimal" autocomplete="off" value="{{ raw.get(name, '') }}">
+      <span class="unit" id="u-{{ name }}" data-unit="{{ unit }}">{{ unit_label(unit) }}</span>
+    </div>
+    <p class="help" id="help-{{ name }}" hidden>{{ t('h_' ~ name|replace('var_dcf', 'varDcf')|replace('var_mult', 'varMult')) }}</p>
+    <p class="err" id="err-{{ name }}" role="alert">{{ errors.get(name, '') }}</p>
+    <p class="need-msg" id="need-{{ name }}"></p>
+  </div>
+{% endmacro %}
+
+{% macro unit_label(unit) -%}
+  {%- if unit == 'money' -%}{{ scale_unit(scale) }}
+  {%- elif unit == 'shares' -%}{{ shares_unit(scale) }}
+  {%- else -%}{{ t(unit) }}{%- endif -%}
+{%- endmacro %}
+
+{% block main %}
+<div class="ptitle">
+  <div><h1>{{ t('newTitle') }}</h1><p class="muted">{{ t('newSub') }}</p></div>
+  <a class="btn sm" href="{{ url_for('new') }}" id="clearBtn">{{ t('clear') }}</a>
+</div>
+
+<form id="analysisForm" method="post" action="{{ url_for('result') }}" novalidate
+      data-restore="{{ '1' if request.path == '/new' and not request.args else '0' }}"
+      data-source="{{ company.get('source', '') }}" data-redo="{{ '1' if company.get('redo') else '0' }}">
+  <input type="hidden" name="input_lang" value="{{ lang }}">
+  <input type="hidden" name="company_json" id="company_json" value="{{ company|tojson|forceescape }}">
+
+  <div class="split">
+    <div>
+      <div class="card">
+        <div class="tick">
+          <div class="field">
+            <div class="lab"><label for="ticker">{{ t('searchLabel') }}</label></div>
+            <div class="inwrap"><input id="ticker" name="ticker" autocomplete="off" spellcheck="false"
+                 placeholder="{{ t('searchPh') }}" value="{{ company.get('ticker') or company.get('search', '') }}"></div>
+          </div>
+          <button class="btn pri" id="fetchBtn" type="button">{{ t('fetch') }}</button>
+          <a class="btn ex" id="exampleBtn" href="{{ url_for('example') }}">{{ t('loadExample') }}</a>
+        </div>
+        <p class="err" id="tickerErr" role="alert"></p>
+        <p class="spin" id="spin" hidden>{{ t('searching') }}</p>
+        <div class="matches" id="matches"></div>
+        <div class="company" id="exampleInfo"{% if company.get('source') != 'example' %} hidden{% endif %}>
+          <span class="pill">{{ t('exampleName') }}</span>
+          <span class="pill n">{{ t('fiscalYear') }}: {{ t('fyExample') }}</span>
+          <span class="small muted">{{ t('exampleNote') }}</span>
+        </div>
+        <div class="info" id="companyInfo"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="row" style="justify-content:space-between;align-items:flex-end">
+          <div><h2>{{ t('dcfTitle') }}</h2><p class="sub" style="margin:0">{{ t('dcfSub') }}</p></div>
+          <div class="field" style="width:200px">
+            <div class="lab"><label for="scale">{{ t('scaleLabel') }}</label></div>
+            <div class="inwrap">
+              <select id="scale" name="scale">
+                {% for s in scales %}
+                  <option value="{{ s }}"{% if s == scale %} selected{% endif %}>{{ t('scale' ~ scale_key(s)) }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="grid" style="margin-top:14px">
+          {{ field('fcf', 'money') }}
+          {{ field('g', 'pctYear') }}
+          {{ field('r', 'pctYear') }}
+          {{ field('gt', 'pctYear') }}
+          {{ field('debt', 'money') }}
+          {{ field('shares', 'shares') }}
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>{{ t('multTitle') }}</h2>
+        <p class="sub">{{ t('multSub') }}</p>
+        <div class="grid">
+          {{ field('eps', 'perShare') }}
+          {{ field('mult', 'times') }}
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>{{ t('otherTitle') }}</h2>
+        <p class="sub">{{ t('otherSub') }}</p>
+        <div class="grid">
+          {{ field('price', 'perShare') }}
+          {{ field('var_dcf', 'pp') }}
+          {{ field('var_mult', 'pct') }}
+        </div>
+      </div>
+    </div>
+
+    <aside class="aside">
+      <div class="card sum" id="summary">
+        <h2>{{ t('sumTitle') }}</h2>
+        <div class="metric"><div class="k">{{ t('dcfPerShare') }}</div><div id="sumDcf"><div class="empty small">{{ t('fillFields') }}</div></div></div>
+        <div class="metric"><div class="k">{{ t('multPerShare') }}</div><div id="sumMult"><div class="empty small">{{ t('fillFields') }}</div></div></div>
+        <div class="metric"><div class="k">{{ t('priceNow') }}</div><div class="v" style="font-size:22px" id="sumPrice">—</div></div>
+        <button class="btn" type="submit" id="resultBtn">{{ t('seeResult') }}</button>
+        <button class="btn pri" type="submit" id="saveBtn" formaction="{{ url_for('save') }}">{{ t('save') }}</button>
+        <p class="hint" id="saveHint"></p>
+        <p class="disc">{{ t('disclaimer') }}</p>
+      </div>
+    </aside>
+  </div>
+</form>
+<button class="mbar" id="mbar" type="button"></button>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='form.js') }}"></script>
+{% endblock %}

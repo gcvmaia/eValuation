@@ -1,0 +1,51 @@
+{# history.html
+   Tela Histórico: análises salvas no banco, com abrir, duplicar e apagar. #}
+{% extends "layout.html" %}
+{% set active = 'history' %}
+
+{% macro diff_line(value) %}
+  {%- if value is not none -%}
+    {%- set shown = (value * 100)|round(1) -%}
+    {%- if shown == 0 -%}<span class="diff">{{ t('equal') }}</span>
+    {%- else -%}
+    <span class="diff {{ 'up' if shown > 0 else 'down' }}">{{ diff(value) }}
+      {{ t('above') if shown > 0 else t('below') }}</span>
+    {%- endif -%}
+  {%- endif -%}
+{% endmacro %}
+
+{% block main %}
+<div class="ptitle">
+  <div><h1>{{ t('histTitle') }}</h1>
+    <p class="muted">{{ t('histCount1') if rows|length == 1 else t('histCount', n=rows|length) }}</p></div>
+  <a class="btn pri" href="{{ url_for('new') }}">{{ t('navNew') }}</a>
+</div>
+
+<div class="hlist">
+  {% for row in rows %}
+    {% set base = row.results.scenarios[1] %}
+    <div class="card hi">
+      <div class="who">
+        <div class="nm">{{ display_name(row) }}</div>
+        <div class="small muted">{{ row.when }} ·
+          {{ t('exampleName') if row.is_example else (t('sourceSec') ~ (' · ' ~ t('fyShort') ~ ' ' ~ row.fiscal_year if row.fiscal_year else '') if row.company_name else t('manual')) }}</div>
+      </div>
+      <div><div class="k">DCF</div><div class="v">{{ usd(base.dcf) }}</div>{{ diff_line(base.dcf_diff) }}</div>
+      <div><div class="k">{{ t('multTitle') }}</div><div class="v">{{ usd(base.mult) }}</div>{{ diff_line(base.mult_diff) }}</div>
+      <div><div class="k">{{ t('priceNow') }}</div><div class="v">{{ usd(row.price) if row.price else '—' }}</div></div>
+      <div class="row acts">
+        <a class="btn sm" href="{{ url_for('analysis', analysis_id=row.id) }}">{{ t('open') }}</a>
+        <form method="post" action="{{ url_for('duplicate', analysis_id=row.id) }}">
+          <button class="btn sm" type="submit">{{ t('duplicate') }}</button>
+        </form>
+        <form method="post" action="{{ url_for('delete', analysis_id=row.id) }}"
+              data-confirm="{{ t('delText', n=display_name(row)) }}" data-confirm-title="{{ t('delTitle') }}" data-confirm-yes="{{ t('confirmDel') }}">
+          <button class="btn sm danger" type="submit">{{ t('del') }}</button>
+        </form>
+      </div>
+    </div>
+  {% else %}
+    <div class="card"><p class="empty">{{ t('histEmpty') }}</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

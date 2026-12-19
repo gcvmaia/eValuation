@@ -1,0 +1,158 @@
+{# result.html
+   Tela Resultado: cenários, gráfico de faixas, valores intermediários e sensibilidade.
+   Serve tanto para o cálculo do formulário atual quanto para uma análise salva. #}
+{% extends "layout.html" %}
+{% set active = 'result' %}
+
+{% macro diff_line(value) %}
+  {%- if value is not none -%}
+    {%- set shown = (value * 100)|round(1) -%}
+    {%- if shown == 0 -%}<span class="diff">{{ t('equal') }}</span>
+    {%- else -%}
+    <span class="diff {{ 'up' if shown > 0 else 'down' }}">{{ diff(value) }}
+      {{ t('above') if shown > 0 else t('below') }}</span>
+    {%- endif -%}
+  {%- endif -%}
+{% endmacro %}
+
+{% block main %}
+<div class="ptitle">
+  <div><h1>{{ t('resTitle') }}</h1><p class="muted">{{ name }}{% if not saved %} · {{ t('resFrom') }}{% endif %}</p></div>
+  <div class="row">
+    {% if saved %}
+      <a class="btn pri sm" id="redoBtn" href="{{ url_for('new', redo=saved.id) }}">{{ t('redo') }}</a>
+    {% else %}
+      <form method="post" action="{{ url_for('save') }}">
+        {% for name, _ in fields %}<input type="hidden" name="{{ name }}" value="{{ raw[name] }}">{% endfor %}
+        <input type="hidden" name="scale" value="{{ scale }}">
+        <input type="hidden" name="ticker" value="{{ company.get('ticker', '') }}">
+        <input type="hidden" name="input_lang" value="{{ input_lang }}">
+        <input type="hidden" name="company_json" value="{{ company|tojson|forceescape }}">
+        <button class="btn pri sm" type="submit">{{ t('save') }}</button>
+      </form>
+      <a class="btn sm" href="{{ url_for('new') }}">{{ t('back') }}</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if saved %}
+  <div class="notice warn"><span>{{ t('savedOn', d=saved.when) }}
+    {{ t('refYear', y=(t('fyExample') if saved.is_example else (saved.fiscal_year or '—'))) }}</span></div>
+{% endif %}
+<div class="notice warn"><span>{{ t('disclaimer') }}</span></div>
+
+{% if company.get('source') == 'sec' %}
+  <div class="card">
+    <h2>{{ company.get('name') }}</h2>
+    <p class="sub" style="margin:0">{{ t('fiscalYear') }}: {{ company.get('fiscal_year') }} ·
+      {{ t('formType') }}: {{ company.get('form') }} · {{ t('filed') }}: {{ format_date(company.get('filed')) }}
+      {% if company.get('adjusted') %} · {{ t('tagAdjusted') }}: {{ company.get('adjusted')|length }}{% endif %}</p>
+  </div>
+{% endif %}
+
+<div class="card">
+  <h2>{{ t('scenTitle') }}</h2><p class="sub">{{ t('scenSub') }} <span data-touch="{{ t('scenHintTouch') }}">{{ t('scenHint') }}</span></p>
+  <div class="scen">
+    {% for s in res.scenarios %}
+      <button type="button" class="sc{{ ' sel' if s.key == 'base' }}" data-scen="{{ loop.index0 }}"
+              aria-pressed="{{ 'true' if s.key == 'base' else 'false' }}"
+              data-dcf="{{ s.dcf }}" data-mult="{{ s.mult }}">
+        <h3>{{ t(s.key) }}</h3>
+        <div class="as">{{ t('growth') }} {{ pct(s.g) }} · {{ t('multiple') }} {{ num(s.multiple, 1) }}x</div>
+        <div class="lv">DCF</div><div class="nv">{{ usd(s.dcf) }}</div>{{ diff_line(s.dcf_diff) }}
+        <div class="lv">{{ t('multTitle') }}</div><div class="nv">{{ usd(s.mult) }}</div>{{ diff_line(s.mult_diff) }}
+      </button>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>{{ t('rangeTitle') }}</h2><p class="sub">{{ t('rangeSub') }} <span data-touch="{{ t('rangeHintTouch') }}">{{ t('rangeHint') }}</span></p>
+  {% set chart = range_chart(res) %}
+  <div class="range" style="position:relative;padding-top:30px;padding-bottom:{{ 26 if res.price else 0 }}px">
+    <div style="position:relative">
+      {% for m in chart.rows %}
+        <div class="rrow">
+          <div class="rlab">{{ 'DCF' if m.key == 'dcf' else t('multTitle') }}<small>{{ num(m.low) }} – {{ num(m.high) }}</small></div>
+          <div class="track" tabindex="0" role="slider"
+               aria-label="{{ 'DCF' if m.key == 'dcf' else t('multTitle') }}: {{ usd(m.low) }} – {{ usd(m.high) }}, {{ t('base') }} {{ usd(m.base) }}"
+               aria-valuemin="{{ chart.low|round(2) }}" aria-valuemax="{{ chart.high|round(2) }}" aria-valuenow="{{ m.base|round(2) }}"
+               data-key="{{ m.key }}" data-lo="{{ chart.low }}" data-hi="{{ chart.high }}"
+               data-vals="{{ m['values']|tojson|forceescape }}" data-premises="{{ m.premises|tojson|forceescape }}"
+               data-price="{{ res.price or '' }}"{% if m.model %} data-model="{{ m.model|tojson|forceescape }}"{% endif %}>
+            <div class="bar" style="left:{{ m.low_pos }}%;width:{{ m.width }}%"></div>
+            <div class="mk" style="left:{{ m.base_pos }}%"></div>
+            <span class="rv" style="left:{{ m.base_pos }}%;font-weight:700;color:var(--acc)">{{ num(m.base) }}</span>
+            <div class="hcur" hidden></div>
+            <div class="tip" hidden></div>
+          </div>
+        </div>
+      {% endfor %}
+      {% if res.price %}
+        <div class="pline" style="left:calc(122px + (100% - 122px) * {{ chart.price_pos / 100 }})">
+          <span class="plabel" style="transform:translateX({{ '-100%' if chart.price_pos > 70 else '0' if chart.price_pos < 30 else '-50%' }})">{{ t('priceNow') }} {{ usd(res.price) }}</span>
+        </div>
+      {% endif %}
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--acc);opacity:.35"></i>{{ t('lgRange') }}</span>
+      <span><i style="background:var(--acc);width:4px"></i>{{ t('lgBase') }}</span>
+      {% if res.price %}<span><i style="border-left:2px dashed var(--down);width:2px;border-radius:0"></i>{{ t('lgPrice') }}</span>{% endif %}
+    </div>
+  </div>
+</div>
+
+{# Taxa e crescimento terminal ficam no meio da grade de sensibilidade #}
+{% set r_pct = res.sens.rates[2] %}{% set gt_pct = res.sens.growths[2] %}
+<div class="cols">
+  <div class="card" style="margin:0">
+    <h2>{{ t('interTitle') }} <span class="muted" id="interScen">({{ t('base') }})</span></h2>
+    <p class="sub">{{ t('interSub') }} {{ t('valuesIn', u=scale_unit(scale)) }}</p>
+    <div class="scroll"><table class="inter">
+      <thead><tr><th>{{ t('year') }}</th><th>{{ t('fc') }}</th><th>{{ t('pv') }}</th></tr></thead>
+      {% for s in res.scenarios %}
+        {# Análises salvas antes desta versão não têm a conta de cada cenário: só a base #}
+        {% set d = s.detail if s.detail else (res.dcf if s.key == 'base' else none) %}
+        {% if d %}
+        <tbody data-scen="{{ loop.index0 }}" data-label="{{ t(s.key) }}"{% if s.key != 'base' %} hidden{% endif %}>
+          {% for r in d.rows %}
+            <tr data-explain="{{ t('exYear', y=r.year, fc=num(r.cash), g=pct(s.g), r=pct(r_pct), pv=num(r.pv)) }}">
+              <td>{{ r.year }}</td><td>{{ num(r.cash) }}</td><td>{{ num(r.pv) }}</td></tr>
+          {% endfor %}
+          <tr class="tot sep" data-explain="{{ t('exSum', v=num(d.sum_pv)) }}"><td>{{ t('sumPv') }}</td><td></td><td>{{ num(d.sum_pv) }}</td></tr>
+          <tr data-explain="{{ t('exTv', fc=num(d.rows[4].cash), gt=pct(gt_pct), r=pct(r_pct), v=num(d.terminal)) }}"><td>{{ t('tv') }}</td><td>{{ num(d.terminal) }}</td><td></td></tr>
+          <tr data-explain="{{ t('exPvTv', tv=num(d.terminal), r=pct(r_pct), v=num(d.pv_terminal)) }}"><td>{{ t('pvTv') }}</td><td></td><td>{{ num(d.pv_terminal) }}</td></tr>
+          <tr class="tot sep" data-explain="{{ t('exEv', a=num(d.sum_pv), b=num(d.pv_terminal), v=num(d.enterprise)) }}"><td>{{ t('ev') }}</td><td></td><td>{{ num(d.enterprise) }}</td></tr>
+          <tr data-explain="{{ t('exDebt') }}"><td>{{ t('netDebt') }}</td><td></td><td>{{ '−' if d.debt > 0 else '+' if d.debt < 0 }}{{ num(d.debt|abs) }}</td></tr>
+          <tr class="tot" data-explain="{{ t('exEq', v=num(d.equity)) }}"><td>{{ t('equity') }}</td><td></td><td>{{ num(d.equity) }}</td></tr>
+          <tr class="tot sep" data-explain="{{ t('exPs', v=usd(d.per_share)) }}"><td>{{ t('perShareV') }}</td><td></td><td>{{ usd(d.per_share) }}</td></tr>
+        </tbody>
+        {% endif %}
+      {% endfor %}
+    </table></div>
+    <p class="explain" id="interExplain" aria-live="polite" data-hint="{{ t('interHint') }}" data-touch="{{ t('interHintTouch') }}">{{ t('interHint') }}</p>
+  </div>
+  <div class="card" style="margin:0">
+    <h2>{{ t('sensTitle') }}</h2><p class="sub">{{ t('sensSub') }}</p>
+    {% set s = res.sens %}
+    <div class="scroll"><table class="sens">
+      <thead><tr><th class="rh">r \ gt</th>{% for g in s.growths %}<th data-col="{{ loop.index0 }}">{{ pct(g) }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for rate in s.rates %}{% set i = loop.index0 %}
+          <tr><th class="rh" data-row="{{ i }}">{{ pct(rate) }}</th>
+            {% for cell in s.grid[i] %}{% set j = loop.index0 %}
+              <td class="{{ 'b' if i == 2 and j == 2 }}" tabindex="0" data-row="{{ i }}" data-col="{{ j }}"
+                  data-explain="{{ t('sensCell', r=pct(rate), gt=pct(s.growths[j]), v=usd(cell)) if cell is not none else t('sensInvalid', r=pct(rate), gt=pct(s.growths[j])) }}{% if cell is not none and res.price %} ({{ diff((cell - res.price) / res.price) }} {{ t('vsPrice') }}){% endif %}">{{ '—' if cell is none else num(cell) }}</td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    <p class="explain" id="sensExplain" aria-live="polite" data-hint="{{ t('sensHint') }}" data-touch="{{ t('sensHintTouch') }}">{{ t('sensHint') }}</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='result.js') }}"></script>
+{% endblock %}

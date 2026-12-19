@@ -1,0 +1,81 @@
+{# layout.html
+   Moldura comum a todas as telas: cabeçalho com tema e idioma, navegação e rodapé. #}
+<!DOCTYPE html>
+<html lang="{{ 'pt-BR' if lang == 'pt' else 'en' }}" data-mode="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ t('appName') }}{% endblock %}</title>
+<script>
+  // Aplica o tema e confere o idioma antes de desenhar a página (sempre em try/catch)
+  try {
+    if (localStorage.getItem('lv.theme') === 'dark') document.documentElement.setAttribute('data-mode', 'dark');
+    var savedLang = localStorage.getItem('lv.lang');
+    if (savedLang && savedLang !== '{{ lang }}') {
+      document.cookie = 'lang=' + savedLang + ';path=/;max-age=31536000;samesite=lax';
+      location.reload();
+    }
+  } catch (e) { /* navegador sem armazenamento: segue com o padrão */ }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+    <span>{{ t('appName') }}</span>
+  </div>
+  <button class="tbtn" id="themeBtn" type="button"></button>
+  <button class="tbtn" id="langBtn" type="button" aria-label="{{ t('langAria') }}">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>{{ t('langShort') }}
+  </button>
+</header>
+
+<div class="shell">
+  <nav class="rail" aria-label="{{ t('appName') }}">
+    <a href="{{ url_for('new') }}" {% if active == 'new' %}aria-current="page"{% endif %}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h3M14 14h2M8 18h3M14 18h2"/></svg>
+      <span>{{ t('navNew') }}</span>
+    </a>
+    <a href="{{ url_for('result_last') }}" id="navResult" {% if active == 'result' %}aria-current="page"{% endif %}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><rect x="7" y="11" width="3" height="6"/><rect x="12" y="7" width="3" height="10"/><rect x="17" y="13" width="3" height="4"/></svg>
+      <span>{{ t('navResult') }}</span>
+    </a>
+    <a href="{{ url_for('history') }}" {% if active == 'history' %}aria-current="page"{% endif %}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+      <span>{{ t('navHistory') }}</span>
+    </a>
+  </nav>
+
+  <div>
+    <main>
+      {% for message in get_flashed_messages() %}
+        <div class="flash" role="status">{{ message }}</div>
+      {% endfor %}
+      {% block main %}{% endblock %}
+    </main>
+    <footer>{{ t('disclaimer') }}</footer>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <h2 id="dlgTitle"></h2>
+  <p id="dlgText"></p>
+  <div class="row" style="justify-content:flex-end">
+    <button class="btn" id="dlgNo" type="button">{{ t('cancel') }}</button>
+    <button class="btn pri" id="dlgYes" type="button"></button>
+  </div>
+</dialog>
+
+<script>
+  // Textos do idioma atual para o JavaScript (vêm do mesmo dicionário do servidor)
+  window.STRINGS = {{ strings_json|safe }};
+  window.LANG = '{{ lang }}';
+</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

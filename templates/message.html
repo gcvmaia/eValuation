@@ -1,0 +1,9 @@
+{# message.html
+   Página simples para avisos (análise não encontrada, nada para mostrar ainda). #}
+{% extends "layout.html" %}
+{% block main %}
+<div class="card">
+  <p class="empty">{{ message }}</p>
+  <div class="row" style="justify-content:center"><a class="btn pri" href="{{ url_for('new') }}">{{ t('goNew') }}</a></div>
+</div>
+{% endblock %}
