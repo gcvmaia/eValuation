@@ -2,6 +2,8 @@
 
 Projeto final do CS50.
 
+#### Video Demo: https://youtu.be/f9NMYLh_Gic
+
 Aplicação web local que estima o valor de uma empresa americana por dois métodos, DCF e
 múltiplos de mercado, compara com o preço atual da ação e guarda o histórico de análises.
 Roda no seu computador, sem login e sem Docker.
